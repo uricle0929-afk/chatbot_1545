@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>뉴스 요약 챗봇 | 키워드로 최신 뉴스 한눈에</title>
+  <meta name="description" content="키워드로 구글 뉴스 검색, Gemini 요약·대화, 키워드·뉴스 저장">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* 카카오톡 UI 참고 스타일 */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body.kakao-theme,
+    body {
+      font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+      background: #B2C7D9;
+      color: #000;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    /* 상단 헤더 - 흰색 */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      height: 56px;
+      min-height: 56px;
+      background: #fff;
+      border-bottom: 1px solid #E5E5E5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .site-header-inner {
+      width: 100%;
+      max-width: 800px;
+      padding: 0 16px;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .site-logo {
+      color: #000;
+      font-weight: 700;
+      font-size: 18px;
+    }
+    /* 노란 중간 섹션 - 지갑/페이 스타일 */
+    .kakao-yellow {
+      background: #FFE812;
+      padding: 16px 16px 20px;
+      border-bottom: none;
+    }
+    .kakao-yellow .wallet-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .kakao-yellow .wallet-title {
+      font-weight: 700;
+      font-size: 18px;
+      color: #000;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .kakao-yellow .wallet-title .arrow { opacity: 0.7; }
+    .kakao-yellow .wallet-icons {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 12px;
+      color: #333;
+    }
+    .kakao-yellow .wallet-icons span { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+    .kakao-yellow .big-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 12px 14px;
+      background: #E8E8E8;
+      border: none;
+      border-radius: 12px;
+      color: #333;
+      font-size: 14px;
+      text-align: left;
+      margin-bottom: 16px;
+      cursor: default;
+    }
+    .kakao-yellow .big-btn .icon-pencil { color: #1a73e8; flex-shrink: 0; }
+    .kakao-yellow .big-btn .label { flex: 1; }
+    .kakao-yellow .big-btn .arrow-right { color: #888; flex-shrink: 0; }
+    .kakao-yellow .search-inline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .kakao-yellow .search-inline input {
+      flex: 1;
+      padding: 10px 12px;
+      border: none;
+      border-radius: 8px;
+      background: #fff;
+      font-size: 15px;
+      outline: none;
+    }
+    .kakao-yellow .search-inline button {
+      padding: 10px 18px;
+      background: #000;
+      color: #FFE812;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .kakao-yellow .search-inline button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .kakao-yellow .pay-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding-top: 12px;
+      border-top: 1px solid rgba(0,0,0,0.1);
+      font-size: 14px;
+      font-weight: 500;
+      color: #000;
+    }
+    .kakao-yellow .pay-row .item {
+      cursor: pointer;
+      padding: 4px 8px;
+    }
+    .kakao-yellow .pay-row .item + .item { border-left: 1px solid rgba(0,0,0,0.15); padding-left: 16px; margin-left: 8px; }
+    .hero { display: none; }
+    main {
+      flex: 1;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 0;
+      width: 100%;
+      background: transparent;
+    }
+    .search-section { display: none; }
+    /* 채팅 영역 - 카카오톡 기본 배경색 */
+    .chat-section {
+      flex: 1;
+      background: #B2C7D9;
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+    }
+    .chat-section-header {
+      padding: 10px 16px;
+      background: #fff;
+      border-bottom: 1px solid #E5E5E5;
+      font-size: 13px;
+      color: #666;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .chat-section-header .btn-save {
+      padding: 6px 12px;
+      background: #fff;
+      color: #000;
+      border: 1px solid #E5E5E5;
+      border-radius: 16px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .chat-section-header .btn-save:hover { background: #F5F5F5; }
+    .chat-section-header .btn-save:disabled { opacity: 0.5; cursor: not-allowed; }
+    /* 메시지 영역 */
+    .messages {
+      flex: 1;
+      padding: 16px;
+      min-height: 240px;
+      max-height: 50vh;
+      overflow-y: auto;
+      background: #B2C7D9;
+    }
+    .message { margin-bottom: 12px; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* 내 메시지 - 노란 말풍선, 오른쪽, 꼬리 오른쪽 아래 */
+    .message.user,
+    .recent-search-block .message.user {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .message.user .bubble,
+    .recent-search-block .message.user .bubble {
+      background: #FAE100;
+      color: #000;
+      max-width: 75%;
+      border-radius: 18px 18px 4px 18px;
+      box-shadow: 0 1px 1px rgba(0,0,0,0.05);
+    }
+    /* 상대 메시지 - 흰 말풍선, 왼쪽, 꼬리 왼쪽 아래 */
+    .message.bot,
+    .recent-search-block .message.bot {
+      display: flex;
+      justify-content: flex-start;
+    }
+    .message.bot .bubble,
+    .recent-search-block .message.bot .bubble {
+      background: #fff;
+      color: #000;
+      max-width: 85%;
+      border-radius: 18px 18px 18px 4px;
+      box-shadow: 0 1px 1px rgba(0,0,0,0.05);
+    }
+    .bubble {
+      display: inline-block;
+      padding: 10px 14px;
+      font-size: 15px;
+      line-height: 1.45;
+    }
+    /* 10건 요약 뉴스 가독성 */
+    .message.bot .bubble .summary-text {
+      white-space: pre-wrap;
+      margin-bottom: 8px;
+      font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.75;
+      letter-spacing: 0.02em;
+      word-spacing: 0.05em;
+      color: #1a1a1a;
+    }
+    .gemini-summary-box {
+      margin-top: 8px;
+      padding: 12px 14px;
+      background: #F5F5F5;
+      border-radius: 12px;
+      font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.75;
+      letter-spacing: 0.02em;
+      word-spacing: 0.05em;
+      white-space: pre-wrap;
+      color: #1a1a1a;
+    }
+    .gemini-summary-box .label { font-size: 12px; color: #666; margin-bottom: 4px; }
+    .news-list { list-style: none; margin-top: 8px; }
+    .news-list li {
+      padding: 10px 0;
+      border-bottom: 1px solid #E8E8E8;
+      font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.65;
+      letter-spacing: 0.02em;
+    }
+    .news-list li:last-child { border-bottom: none; }
+    .news-list a {
+      color: #2E7DE1;
+      text-decoration: none;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      line-height: 1.5;
+    }
+    .news-list a:hover { text-decoration: underline; }
+    .news-source {
+      font-size: 13px;
+      color: #8E8E93;
+      margin-top: 6px;
+      letter-spacing: 0.01em;
+      line-height: 1.4;
+    }
+    .welcome {
+      text-align: center;
+      padding: 32px 16px;
+      color: #666;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    .welcome strong { color: #000; }
+    /* 뉴스 질문 입력 - 카카오톡 입력창 스타일 */
+    .chat-with-news {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(0,0,0,0.06);
+    }
+    .chat-with-news .label { font-size: 13px; color: #666; margin-bottom: 8px; }
+    .chat-input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+    }
+    .chat-input-row input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid #E5E5E5;
+      border-radius: 20px;
+      background: #fff;
+      color: #000;
+      font-size: 15px;
+      outline: none;
+    }
+    .chat-input-row input:focus { border-color: #FAE100; }
+    .chat-input-row button {
+      padding: 10px 16px;
+      background: #FAE100;
+      color: #000;
+      border: none;
+      border-radius: 20px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .chat-input-row button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .chat-replies { margin-top: 8px; }
+    .chat-reply { margin-bottom: 8px; font-size: 14px; }
+    .chat-reply .q { color: #666; margin-bottom: 4px; }
+    .chat-reply .a { color: #000; }
+    .recent-search-block {
+      margin-bottom: 16px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid rgba(0,0,0,0.06);
+    }
+    .recent-search-block .recent-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #666;
+      margin-bottom: 8px;
+    }
+    .saved-section {
+      margin-top: 16px;
+      padding: 16px;
+      background: #fff;
+      border-radius: 12px;
+      border: 1px solid #E5E5E5;
+    }
+    .saved-section h3 { font-size: 14px; margin-bottom: 12px; color: #666; font-weight: 600; }
+    .saved-list { list-style: none; }
+    .saved-list li {
+      padding: 10px 0;
+      border-bottom: 1px solid #F0F0F0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .saved-list li:last-child { border-bottom: none; }
+    .saved-list .keyword { font-weight: 500; color: #000; font-size: 14px; }
+    .saved-list .meta { font-size: 12px; color: #8E8E93; }
+    .saved-list button {
+      padding: 4px 10px;
+      background: transparent;
+      color: #E53935;
+      border: 1px solid #E53935;
+      border-radius: 12px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .site-footer {
+      margin-top: auto;
+      padding: 12px 16px;
+      border-top: 1px solid #E5E5E5;
+      text-align: center;
+      font-size: 12px;
+      color: #8E8E93;
+      background: #fff;
+    }
+    .site-footer a { color: #2E7DE1; text-decoration: none; }
+    .site-footer a:hover { text-decoration: underline; }
+    /* 서비스 그리드 - 더보기 탭 하단 4x4 */
+    .service-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0;
+      background: #fff;
+      padding: 16px 8px 24px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    .service-grid .item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 12px 8px;
+      cursor: pointer;
+      text-decoration: none;
+      color: #000;
+      font-size: 12px;
+      font-weight: 500;
+      border: none;
+      background: transparent;
+    }
+    .service-grid .item .icon {
+      width: 48px;
+      height: 48px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      background: #F5F5F5;
+      color: #333;
+      position: relative;
+    }
+    .service-grid .item .icon svg { width: 24px; height: 24px; }
+    .service-grid .item .icon .badge {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 8px;
+      height: 8px;
+      background: #E53935;
+      border-radius: 50%;
+      border: 2px solid #fff;
+    }
+    @media (max-width: 640px) {
+      .hero h1 { font-size: 14px; }
+      .search-box { flex-direction: row; }
+      .search-box button { flex-shrink: 0; }
+    }
+  </style>
+</head>
+<body class="kakao-theme">
+  <header class="site-header">
+    <div class="site-header-inner">
+      <span class="site-logo">뉴스 요약 챗봇</span>
+    </div>
+  </header>
+  <section class="kakao-yellow" id="search">
+    <div class="wallet-row">
+      <span class="wallet-title">뉴스 검색 <svg class="arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></span>
+      <div class="wallet-icons">
+        <span aria-label="저장 목록" onclick="document.getElementById('saved').scrollIntoView({behavior:'smooth'})">저장</span>
+        <span>목록</span>
+      </div>
+    </div>
+    <div class="big-btn">
+      <svg class="icon-pencil" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      <span class="label">키워드로 뉴스 검색·요약</span>
+      <svg class="arrow-right" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+    </div>
+    <div class="search-inline">
+      <input type="text" id="keyword" placeholder="예: 인공지능, 삼성전자, 부동산..." autocomplete="off" enterkeyhint="search" aria-label="검색 키워드">
+      <button type="button" id="searchBtn">검색</button>
+    </div>
+    <div class="pay-row">
+      <span class="item" id="payRecent">최근 검색</span>
+      <span class="item" id="paySave">저장</span>
+      <span class="item" id="payChat">Gemini 대화</span>
+    </div>
+  </section>
+  <main>
+    <section class="chat-section">
+      <div class="chat-section-header">
+        <span>검색 결과</span>
+        <button type="button" class="btn-save" id="saveBtn" disabled>현재 뉴스 저장</button>
+      </div>
+      <div class="messages" id="messages">
+        <div class="welcome" id="welcome">
+          <strong>검색할 키워드를 입력해 보세요.</strong><br>
+          뉴스를 가져온 뒤 Gemini로 요약하고, 뉴스에 대해 질문할 수 있으며 저장할 수 있습니다.
+        </div>
+      </div>
+      <div class="chat-with-news" id="chatWithNews" style="display: none;">
+        <div class="label">이 뉴스에 대해 질문하기 (Gemini)</div>
+        <div class="chat-input-row">
+          <input type="text" id="chatInput" placeholder="예: 가장 중요한 내용은?" autocomplete="off">
+          <button type="button" id="chatSendBtn">전송</button>
+        </div>
+        <div class="chat-replies" id="chatReplies"></div>
+      </div>
+    </section>
+    <section class="service-grid" id="serviceGrid">
+      <button type="button" class="item" data-keyword="인공지능"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a10 10 0 0110 10c0 5.52-4.48 10-10 10S2 17.52 2 12 6.48 2 12 2z"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg></span>인공지능</button>
+      <button type="button" class="item" data-keyword="삼성전자"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></span>삼성전자</button>
+      <button type="button" class="item" data-keyword="부동산"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>부동산</button>
+      <button type="button" class="item" data-keyword="반도체"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/><path d="M9 4v4M15 4v4M9 16v4M15 16v4M4 9h4M4 15h4M16 9h4M16 15h4"/></svg></span>반도체</button>
+      <button type="button" class="item" data-keyword="금리"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></span>금리</button>
+      <button type="button" class="item" data-keyword="코로나"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg></span>코로나</button>
+      <button type="button" class="item" data-keyword="전기차"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17h14v-5H5v5z"/><path d="M5 12V7l6-4 4 4v5"/><path d="M5 17v2M19 17v2"/></svg></span>전기차</button>
+      <button type="button" class="item" data-keyword="환율"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 100 4h4a2 2 0 110 4H8"/><path d="M12 18V6"/></svg></span>환율</button>
+      <button type="button" class="item" data-keyword="정치"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/></svg></span>정치</button>
+      <button type="button" class="item" data-keyword="경제"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></span>경제</button>
+      <button type="button" class="item" data-keyword="IT"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg></span>IT</button>
+      <button type="button" class="item" data-keyword="스포츠"><span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg></span>스포츠</button>
+    </section>
+    <section class="saved-section" id="saved">
+      <h3>저장된 키워드·뉴스</h3>
+      <ul class="saved-list" id="savedList">
+        <li class="saved-empty" id="savedEmpty">저장된 항목이 없습니다.</li>
+      </ul>
+    </section>
+  </main>
+  <footer class="site-footer" id="footer">
+    <p>뉴스: Google News RSS · AI: Gemini · <a href="https://news.google.com" target="_blank" rel="noopener">Google 뉴스</a></p>
+  </footer>
+  <script>
+    const API_BASE = "";
+    const messagesEl = document.getElementById("messages");
+    const welcomeEl = document.getElementById("welcome");
+    const keywordInput = document.getElementById("keyword");
+    const searchBtn = document.getElementById("searchBtn");
+    const saveBtn = document.getElementById("saveBtn");
+    const chatWithNews = document.getElementById("chatWithNews");
+    const chatInput = document.getElementById("chatInput");
+    const chatSendBtn = document.getElementById("chatSendBtn");
+    const chatReplies = document.getElementById("chatReplies");
+    const savedList = document.getElementById("savedList");
+    const savedEmpty = document.getElementById("savedEmpty");
+
+    let currentKeyword = "";
+    let currentNews = [];
+    let currentSummary = "";
+
+    function buildBubble(role, content, newsItems, geminiSummary) {
+      const div = document.createElement("div");
+      div.className = `message ${role}`;
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      if (role === "user") {
+        bubble.textContent = content;
+      } else {
+        const summaryBlock = document.createElement("div");
+        summaryBlock.className = "summary-text";
+        summaryBlock.textContent = content;
+        bubble.appendChild(summaryBlock);
+        if (geminiSummary) {
+          const geminiBox = document.createElement("div");
+          geminiBox.className = "gemini-summary-box";
+          geminiBox.innerHTML = "<span class=\"label\">AI 요약 (Gemini)</span><br>" + geminiSummary.replace(/\n/g, "<br>");
+          bubble.appendChild(geminiBox);
+        }
+        if (newsItems && newsItems.length) {
+          const ul = document.createElement("ul");
+          ul.className = "news-list";
+          newsItems.forEach((item) => {
+            const li = document.createElement("li");
+            const a = document.createElement("a");
+            a.href = item.link;
+            a.target = "_blank";
+            a.rel = "noopener";
+            a.textContent = item.title;
+            const source = document.createElement("div");
+            source.className = "news-source";
+            source.textContent = (item.source || "") + (item.published ? " · " + item.published : "");
+            li.appendChild(a);
+            li.appendChild(source);
+            ul.appendChild(li);
+          });
+          bubble.appendChild(ul);
+        }
+      }
+      div.appendChild(bubble);
+      return div;
+    }
+
+    function addMessage(role, content, newsItems = null, geminiSummary = "", prepend = false) {
+      welcomeEl.style.display = "none";
+      const div = buildBubble(role, content, newsItems, geminiSummary);
+      if (prepend) {
+        const first = messagesEl.querySelector(".message");
+        if (first) messagesEl.insertBefore(div, first);
+        else messagesEl.appendChild(div);
+      } else {
+        messagesEl.appendChild(div);
+      }
+      messagesEl.scrollTop = prepend ? 0 : messagesEl.scrollHeight;
+    }
+
+    function addRecentSearchOnTop(keyword, summary, newsItems, geminiSummary) {
+      welcomeEl.style.display = "none";
+      const block = document.createElement("div");
+      block.className = "recent-search-block";
+      const label = document.createElement("div");
+      label.className = "recent-label";
+      label.textContent = "최근 검색";
+      block.appendChild(label);
+      block.appendChild(buildBubble("user", `"${keyword}" 뉴스 검색`, null, ""));
+      block.appendChild(buildBubble("bot", summary || "", newsItems || [], geminiSummary || ""));
+      const first = messagesEl.querySelector(".message, .recent-search-block");
+      if (first) messagesEl.insertBefore(block, first);
+      else messagesEl.appendChild(block);
+      messagesEl.scrollTop = 0;
+    }
+
+    function setLoading(loading) {
+      searchBtn.disabled = loading;
+      searchBtn.textContent = loading ? "검색 중..." : "검색";
+    }
+
+    async function doSearch() {
+      const keyword = keywordInput.value.trim();
+      if (!keyword) { keywordInput.focus(); return; }
+      keywordInput.value = "";
+      setLoading(true);
+      try {
+        const res = await fetch(`${API_BASE}/api/news`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ keyword }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          addRecentSearchOnTop(keyword, "오류: " + (data.error || "검색에 실패했습니다."), [], "");
+          return;
+        }
+        if (data.ok) {
+          currentKeyword = data.keyword || keyword;
+          currentNews = data.news || [];
+          currentSummary = data.geminiSummary || data.summary || "";
+          addRecentSearchOnTop(keyword, data.summary || "", data.news || [], data.geminiSummary || "");
+          saveBtn.disabled = false;
+          chatWithNews.style.display = "block";
+          chatReplies.innerHTML = "";
+        } else {
+          addRecentSearchOnTop(keyword, data.error || "뉴스를 가져오지 못했습니다.", [], "");
+        }
+      } catch (err) {
+        addRecentSearchOnTop(keyword, "연결 오류: " + err.message, [], "");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    saveBtn.addEventListener("click", async () => {
+      if (!currentKeyword && !currentNews.length) return;
+      saveBtn.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/api/saved`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ keyword: currentKeyword, news: currentNews, summary: currentSummary }),
+        });
+        const data = await res.json();
+        if (data.ok) {
+          loadSaved();
+          saveBtn.textContent = "저장됨";
+          setTimeout(() => { saveBtn.textContent = "현재 뉴스 저장"; saveBtn.disabled = false; }, 1500);
+        } else {
+          alert(data.error || "저장 실패");
+          saveBtn.disabled = false;
+        }
+      } catch (err) {
+        alert("저장 오류: " + err.message);
+        saveBtn.disabled = false;
+      }
+    });
+
+    async function sendChat() {
+      const msg = chatInput.value.trim();
+      if (!msg || !currentNews.length) return;
+      chatSendBtn.disabled = true;
+      const qEl = document.createElement("div");
+      qEl.className = "chat-reply";
+      qEl.innerHTML = "<span class=\"q\">질문: " + msg + "</span>";
+      chatReplies.appendChild(qEl);
+      chatInput.value = "";
+      try {
+        const res = await fetch(`${API_BASE}/api/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: msg, newsContext: currentNews }),
+        });
+        const data = await res.json();
+        const aEl = document.createElement("div");
+        aEl.className = "chat-reply";
+        aEl.innerHTML = "<span class=\"q\">질문: " + msg + "</span><div class=\"a\">" + (data.reply || data.error || "오류") + "</div>";
+        chatReplies.appendChild(aEl);
+      } catch (err) {
+        const aEl = document.createElement("div");
+        aEl.className = "chat-reply";
+        aEl.innerHTML = "<span class=\"a\">오류: " + err.message + "</span>";
+        chatReplies.appendChild(aEl);
+      }
+      chatSendBtn.disabled = false;
+    }
+
+    chatSendBtn.addEventListener("click", sendChat);
+    chatInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendChat(); });
+
+    async function loadSaved() {
+      try {
+        const res = await fetch(`${API_BASE}/api/saved`);
+        const data = await res.json();
+        const items = (data.items || []);
+        savedEmpty.style.display = items.length ? "none" : "block";
+        savedList.querySelectorAll("li:not(.saved-empty)").forEach((n) => n.remove());
+        items.forEach((item) => {
+          const li = document.createElement("li");
+          const createdAt = item.createdAt ? new Date(item.createdAt).toLocaleDateString("ko-KR") : "";
+          li.innerHTML = "<span><span class=\"keyword\">" + (item.keyword || "(키워드 없음)") + "</span> <span class=\"meta\">" + (item.news || []).length + "건 · " + createdAt + "</span></span><button type=\"button\" data-id=\"" + (item.id || "") + "\">삭제</button>";
+          li.querySelector("button").addEventListener("click", () => deleteSaved(item.id));
+          savedList.appendChild(li);
+        });
+      } catch (_) {}
+    }
+
+    async function deleteSaved(id) {
+      if (!id) return;
+      try {
+        await fetch(`${API_BASE}/api/saved/` + id, { method: "DELETE" });
+        loadSaved();
+      } catch (_) {}
+    }
+
+    searchBtn.addEventListener("click", doSearch);
+    keywordInput.addEventListener("keydown", (e) => { if (e.key === "Enter") doSearch(); });
+    loadSaved();
+
+    document.getElementById("payRecent").addEventListener("click", function() {
+      document.getElementById("messages").scrollIntoView({ behavior: "smooth" });
+    });
+    document.getElementById("paySave").addEventListener("click", function() {
+      document.getElementById("saved").scrollIntoView({ behavior: "smooth" });
+    });
+    document.getElementById("payChat").addEventListener("click", function() {
+      document.getElementById("chatWithNews").scrollIntoView({ behavior: "smooth" });
+      if (document.getElementById("chatInput")) document.getElementById("chatInput").focus();
+    });
+    document.getElementById("serviceGrid").addEventListener("click", function(e) {
+      const btn = e.target.closest(".item[data-keyword]");
+      if (btn && btn.dataset.keyword) {
+        keywordInput.value = btn.dataset.keyword;
+        doSearch();
+      }
+    });
+  </script>
+</body>
+</html>
